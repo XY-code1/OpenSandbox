@@ -1544,14 +1544,9 @@ class DockerSandboxService(DockerDiagnosticsMixin, DockerRuntimeMixin, DockerVol
                 },
             )
 
-<<<<<<< HEAD
         if extend_only and current_expiration >= new_expiration:
             return RenewSandboxExpirationResponse(expires_at=current_expiration)
 
-        # Persist the new timeout in memory; the file-backed override also keeps renewals correct across restarts
-        self._schedule_expiration(sandbox_id, new_expiration)
-=======
->>>>>>> origin/main
         try:
             self._schedule_expiration(sandbox_id, new_expiration, persist=True)
         except (RuntimeError, OSError) as exc:
