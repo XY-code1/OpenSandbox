@@ -2485,6 +2485,36 @@ class TestStreamPTY:
         assert (exit_code, errors) == (None, [])
         assert ws.sent == []
 
+    def test_heartbeat_timeout_cancels_the_stalled_reader(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setattr(
+            "opensandbox_cli.commands.terminal.PTY_HEARTBEAT_TIMEOUT_SECONDS", 0.05
+        )
+
+        class ReaderTracksCancellation(_HangingPTYWebSocket):
+            def __init__(self) -> None:
+                super().__init__()
+                self.cancelled = asyncio.Event()
+
+            async def __anext__(self) -> object:
+                try:
+                    return await super().__anext__()
+                finally:
+                    self.cancelled.set()
+
+        async def scenario():
+            ws = ReaderTracksCancellation()
+            result = await asyncio.wait_for(
+                stream_pty(ws, stdin_read=lambda: asyncio.sleep(0, result=b""), stdout_write=lambda _: None),
+                timeout=1.0,
+            )
+            return result, ws
+
+        (exit_code, errors), ws = asyncio.run(scenario())
+        assert (exit_code, errors) == (None, [])
+        assert ws.cancelled.is_set()
+
     def test_heartbeat_liveness_resets_on_incoming_frames(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
